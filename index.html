@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<title>Car Drift Nitro Game</title>
+<style>
+    body {
+        margin: 0;
+        background: #111;
+        overflow: hidden;
+        color: white;
+        font-family: Arial;
+    }
+    canvas {
+        display: block;
+        background: #1a1a1a;
+    }
+    #info {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        font-size: 14px;
+    }
+</style>
+</head>
+<body>
+
+<div id="info">
+W/S = plyn/brzda | A/D = zatáčení | SHIFT = nitro 🚀
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// CAR
+let car = {
+    x: canvas.width / 2,
+    y: canvas.height / 2,
+    angle: 0,
+    speed: 0,
+    maxSpeed: 1000
+};
+
+// INPUT
+let keys = {};
+
+window.addEventListener("keydown", e => keys[e.key] = true);
+window.addEventListener("keyup", e => keys[e.key] = false);
+
+// OBSTACLES
+let obstacles = [];
+for (let i = 0; i < 15; i++) {
+    obstacles.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        size: 30 + Math.random() * 40
+    });
+}
+
+// NITRO
+let nitro = 100;
+let nitroActive = false;
+
+// UPDATE
+function update() {
+
+    // ACCELERATION
+    if (keys["w"]) car.speed += 1.5;
+    if (keys["s"]) car.speed -= 1.2;
+
+    // BRAKE FRICTION
+    car.speed *= 0.98;
+
+    // MAX SPEED
+    if (car.speed > car.maxSpeed) car.speed = car.maxSpeed;
+    if (car.speed < -car.maxSpeed / 2) car.speed = -car.maxSpeed / 2;
+
+    // TURNING (víc při rychlosti)
+    let turnSpeed = car.speed * 0.0005;
+    if (keys["a"]) car.angle -= 0.05 + turnSpeed;
+    if (keys["d"]) car.angle += 0.05 + turnSpeed;
+
+    // NITRO
+    if (keys["Shift"] && nitro > 0) {
+        car.speed += 3;
+        nitro -= 0.5;
+        nitroActive = true;
+    } else {
+        nitroActive = false;
+        nitro += 0.2;
+        if (nitro > 100) nitro = 100;
+    }
+
+    // MOVE CAR
+    car.x += Math.cos(car.angle) * car.speed * 0.05;
+    car.y += Math.sin(car.angle) * car.speed * 0.05;
+
+    // WRAP SCREEN
+    if (car.x < 0) car.x = canvas.width;
+    if (car.x > canvas.width) car.x = 0;
+    if (car.y < 0) car.y = canvas.height;
+    if (car.y > canvas.height) car.y = 0;
+
+    // COLLISION
+    obstacles.forEach(o => {
+        let dx = car.x - o.x;
+        let dy = car.y - o.y;
+        let dist = Math.sqrt(dx*dx + dy*dy);
+
+        if (dist < o.size) {
+            car.speed = 0;
+            car.x += 20;
+            car.y += 20;
+        }
+    });
+}
+
+// DRAW
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // OBSTACLES
+    ctx.fillStyle = "red";
+    obstacles.forEach(o => {
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, o.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // CAR
+    ctx.save();
+    ctx.translate(car.x, car.y);
+    ctx.rotate(car.angle);
+
+    ctx.fillStyle = nitroActive ? "cyan" : "white";
+    ctx.fillRect(-15, -10, 30, 20);
+
+    // směr
+    ctx.fillStyle = "yellow";
+    ctx.fillRect(0, -3, 20, 6);
+
+    ctx.restore();
+
+    // UI
+    ctx.fillStyle = "white";
+    ctx.fillText("Speed: " + Math.round(car.speed), 10, 40);
+    ctx.fillText("Nitro: " + Math.round(nitro), 10, 60);
+}
+
+// LOOP
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
+
+window.addEventListener("resize", () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+});
+</script>
+
+</body>
+</html>
